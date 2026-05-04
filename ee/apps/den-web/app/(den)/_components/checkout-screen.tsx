@@ -1,37 +1,71 @@
 "use client";
 
+import {
+  CheckCircle2,
+  CreditCard,
+  Download,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import {
+  buildLocalMockBillingSummary,
+  formatBillingPlanLabels,
+  getBillingStatusLabel,
+  getWorkspacePlanInlineEntitlementCopy,
+  getWorkspacePlanEntitlementCopy,
+  isLocalMockBillingEnabled,
+} from "../_lib/billing-display";
 import { isSamePathname } from "../_lib/client-route";
-import { formatMoneyMinor } from "../_lib/den-flow";
 import { useDenFlow } from "../_providers/den-flow-provider";
 
 // For local layout testing (no deploy needed)
 // Enable with: NEXT_PUBLIC_DEN_MOCK_BILLING=1
-const MOCK_BILLING = process.env.NEXT_PUBLIC_DEN_MOCK_BILLING === "1";
 const MOCK_CHECKOUT_URL = (process.env.NEXT_PUBLIC_DEN_MOCK_CHECKOUT_URL ?? "").trim() || null;
-
-function formatSubscriptionStatus(value: string | null | undefined) {
-  if (!value) return "Purchase required";
-  return value
-    .split(/[_\s]+/)
-    .filter(Boolean)
-    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1).toLowerCase())
-    .join(" ");
-}
 
 function LoadingPanel({ title, body }: { title: string; body: string }) {
   return (
     <section className="den-page py-4">
       <div className="den-frame-soft grid max-w-[44rem] gap-4 p-6">
-        <h1 className="text-xl font-semibold tracking-tight text-[var(--dls-text-primary)]">{title}</h1>
+        <h1 className="text-xl font-semibold tracking-normal text-[var(--dls-text-primary)]">{title}</h1>
         <p className="text-sm text-[var(--dls-text-secondary)]">{body}</p>
       </div>
     </section>
   );
 }
 
-export function CheckoutScreen({ customerSessionToken }: { customerSessionToken: string | null }) {
+function FeatureLine({
+  icon: Icon,
+  title,
+  body,
+}: {
+  icon: typeof CheckCircle2;
+  title: string;
+  body?: string;
+}) {
+  return (
+    <div className="flex gap-3">
+      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-900">
+        <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+      </div>
+      <div className="grid min-w-0 gap-1">
+        <p className="m-0 text-sm font-semibold text-[var(--dls-text-primary)]">{title}</p>
+        {body ? <p className="m-0 break-words text-sm leading-6 text-[var(--dls-text-secondary)]">{body}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+export function CheckoutScreen({
+  customerSessionToken,
+  requestHost,
+}: {
+  customerSessionToken: string | null;
+  requestHost: string | null;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const handledReturnRef = useRef(false);
@@ -52,22 +86,13 @@ export function CheckoutScreen({ customerSessionToken }: { customerSessionToken:
     resolveUserLandingRoute,
   } = useDenFlow();
 
-  const mockMode = MOCK_BILLING && process.env.NODE_ENV !== "production";
+  const mockMode = isLocalMockBillingEnabled({
+    flag: process.env.NEXT_PUBLIC_DEN_MOCK_BILLING,
+    host: requestHost,
+    nodeEnv: process.env.NODE_ENV,
+  });
 
-  const billingSummary = MOCK_BILLING
-    ? {
-        featureGateEnabled: true,
-        hasActivePlan: false,
-        checkoutRequired: true,
-              checkoutUrl: MOCK_CHECKOUT_URL,
-              portalUrl: null,
-              price: { amount: 5000, currency: "usd", recurringInterval: "month", recurringIntervalCount: 1 },
-        subscription: null,
-        invoices: [],
-        productId: null,
-        benefitId: null,
-      }
-    : realBillingSummary;
+  const billingSummary = mockMode ? buildLocalMockBillingSummary(MOCK_CHECKOUT_URL) : realBillingSummary;
 
   useEffect(() => {
     if (!sessionHydrated || resuming || user || mockMode) {
@@ -182,53 +207,91 @@ export function CheckoutScreen({ customerSessionToken }: { customerSessionToken:
   }
 
   const billingPrice = billingSummary?.price ?? null;
-  const showLoading = resuming || (billingBusy && !billingSummary && !MOCK_BILLING);
-  const checkoutHref = effectiveCheckoutUrl ?? MOCK_CHECKOUT_URL ?? null;
-  const planAmountLabel =
-    billingPrice && billingPrice.amount !== null
-      ? `${formatMoneyMinor(billingPrice.amount, billingPrice.currency)}/${billingPrice.recurringInterval}`
-      : "$50.00/month";
-  const subscription = billingSummary?.subscription ?? null;
-  const subscriptionStatus = formatSubscriptionStatus(subscription?.status);
+  const showLoading = resuming || (billingBusy && !billingSummary && !mockMode);
+  const checkoutHref = effectiveCheckoutUrl ?? billingSummary?.checkoutUrl ?? (mockMode ? MOCK_CHECKOUT_URL : null);
+  const planLabels = formatBillingPlanLabels(billingPrice);
+  const planPriceLabel = planLabels.inline;
+  const hasActivePlan = Boolean(billingSummary?.hasActivePlan);
+  const subscriptionStatus = getBillingStatusLabel(billingSummary);
 
   return (
     <section className="den-page grid gap-6 py-4 lg:py-6">
-      <div className="den-frame grid gap-6 p-6 md:p-8 lg:p-10">
-        <div className="flex flex-col gap-4 lg:max-w-3xl">
-          <div className="grid gap-3">
+      <div className="den-frame overflow-hidden">
+        <div className="grid gap-8 p-6 md:p-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:p-10">
+          <div className="flex flex-col justify-center gap-5">
             <p className="den-eyebrow">OpenWork Cloud</p>
             <h1 className="den-title-xl max-w-[14ch]">Purchase a plan before creating your workspace.</h1>
             <p className="den-copy max-w-2xl">
-              Start with one workspace plan for $50/month. Each plan includes up to 5 members and 1 hosted worker.
+              Start with one workspace plan for {planPriceLabel}. Each plan {getWorkspacePlanInlineEntitlementCopy()}.
             </p>
-          </div>
 
-          <div className="flex flex-wrap gap-3">
-            {checkoutHref ? (
-              <a href={checkoutHref} rel="noreferrer" className="den-button-primary w-full sm:w-auto">
-                Purchase plan — $50/month
+            <div className="flex flex-wrap gap-3">
+              {checkoutHref ? (
+                <a href={checkoutHref} rel="noreferrer" className="den-button-primary w-full sm:w-auto">
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                  <span>Purchase plan</span>
+                  {planLabels.available ? <span className="hidden sm:inline">— {planPriceLabel}</span> : null}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="den-button-primary w-full sm:w-auto"
+                  onClick={() => void refreshBilling({ includeCheckout: true, quiet: false })}
+                  disabled={billingBusy || billingCheckoutBusy}
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Refresh purchase link
+                </button>
+              )}
+              <a href="https://openworklabs.com/download" className="den-button-secondary w-full sm:w-auto">
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Use desktop only
               </a>
-            ) : (
-              <button
-                type="button"
-                className="den-button-primary w-full sm:w-auto"
-                onClick={() => void refreshBilling({ includeCheckout: true, quiet: false })}
-                disabled={billingBusy || billingCheckoutBusy}
-              >
-                Refresh purchase link
-              </button>
-            )}
-            <a href="https://openworklabs.com/download" className="den-button-secondary w-full sm:w-auto">
-              Use desktop only
-            </a>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--dls-text-secondary)]">
+              <span>{planLabels.available ? `${planLabels.amount} per workspace` : planLabels.inline}</span>
+              {planLabels.available ? (
+                <>
+                  <span aria-hidden="true">•</span>
+                  <span>{planLabels.cadence}</span>
+                </>
+              ) : null}
+              <span className="hidden sm:inline" aria-hidden="true">•</span>
+              <span className="hidden sm:inline">{user?.email ?? "Signed in"}</span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--dls-text-secondary)]">
-            <span>$50/month per workspace</span>
-            <span aria-hidden="true">•</span>
-            <span>{planAmountLabel} billed monthly</span>
-            <span aria-hidden="true">•</span>
-            <span>{user?.email ?? "Signed in"}</span>
+          <div className="rounded-2xl border border-[#011627] bg-[#011627] p-5 text-white shadow-[0_24px_40px_-28px_rgba(15,23,42,0.5)]">
+            <div className="mb-8 flex items-center justify-between gap-4">
+              <span className="rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75">
+                Workspace plan
+              </span>
+              <ShieldCheck className="h-5 w-5 text-white/70" aria-hidden="true" />
+            </div>
+            <div className="grid gap-2">
+              <div className="flex items-end gap-2">
+                <span className="text-4xl font-semibold leading-none">{planLabels.amount}</span>
+                <span className="pb-1 text-sm text-white/65">{planLabels.cadence}</span>
+              </div>
+              <p className="text-sm leading-6 text-white/70">
+                {getWorkspacePlanEntitlementCopy()}
+              </p>
+            </div>
+            <div className="mt-6 grid gap-3 border-t border-white/10 pt-5 text-sm text-white/75">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-white/70" aria-hidden="true" />
+                Share setup across your team and org
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-white/70" aria-hidden="true" />
+                Background agents in alpha for selected workflows
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-white/70" aria-hidden="true" />
+                Custom LLM providers with team access controls
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -239,10 +302,15 @@ export function CheckoutScreen({ customerSessionToken }: { customerSessionToken:
           Refreshing access state...
         </div>
       ) : null}
+      {!billingSummary && !showLoading ? (
+        <div className="den-notice is-info">
+          Billing details are unavailable. Refresh the purchase link to retry.
+        </div>
+      ) : null}
 
       {billingSummary ? (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_320px]">
-          <div className="grid gap-6">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid gap-6 lg:grid-cols-2">
             <article className="den-frame grid gap-6 p-6 md:p-7">
               <div className="grid gap-3">
                 <span className="den-kicker w-fit">OpenWork Cloud</span>
@@ -252,25 +320,19 @@ export function CheckoutScreen({ customerSessionToken }: { customerSessionToken:
                 </p>
               </div>
 
-              <div className="grid gap-3 text-sm text-[var(--dls-text-secondary)]">
-                <div className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 rounded-full bg-slate-300" />Share setup across your team and org</div>
-                <div className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 rounded-full bg-slate-300" />Background agents in alpha for selected workflows</div>
-                <div className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 rounded-full bg-slate-300" />Custom LLM providers with team access controls</div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="den-frame-inset rounded-[1.5rem] p-4">
-                  <p className="den-stat-label">Background agents</p>
-                  <p className="mt-3 text-sm text-[var(--dls-text-secondary)]">
-                    Keep selected workflows running in the background. Alpha.
-                  </p>
-                </div>
-                <div className="den-frame-inset rounded-[1.5rem] p-4">
-                  <p className="den-stat-label">LLM providers</p>
-                  <p className="mt-3 text-sm text-[var(--dls-text-secondary)]">
-                    Standardize provider access, model selection, and team rollout.
-                  </p>
-                </div>
+              <div className="grid gap-4">
+                <FeatureLine
+                  icon={Users}
+                  title="Share setup across your team and org"
+                />
+                <FeatureLine
+                  icon={Server}
+                  title="Background agents in alpha for selected workflows"
+                />
+                <FeatureLine
+                  icon={ShieldCheck}
+                  title="Custom LLM providers with team access controls"
+                />
               </div>
             </article>
 
@@ -283,10 +345,19 @@ export function CheckoutScreen({ customerSessionToken }: { customerSessionToken:
                 </p>
               </div>
 
-              <div className="grid gap-3 text-sm text-[var(--dls-text-secondary)]">
-                <div className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 rounded-full bg-slate-300" />Run locally for free</div>
-                <div className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 rounded-full bg-slate-300" />Keep data on your machine</div>
-                <div className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 rounded-full bg-slate-300" />Move into OpenWork Cloud later</div>
+              <div className="grid gap-4">
+                <FeatureLine
+                  icon={Download}
+                  title="Run locally for free"
+                />
+                <FeatureLine
+                  icon={ShieldCheck}
+                  title="Keep data on your machine"
+                />
+                <FeatureLine
+                  icon={CheckCircle2}
+                  title="Move into OpenWork Cloud later"
+                />
               </div>
 
               <div className="mt-auto pt-2">
@@ -300,22 +371,22 @@ export function CheckoutScreen({ customerSessionToken }: { customerSessionToken:
           <aside className="den-frame-soft grid h-fit gap-4 p-5 md:p-6">
             <div className="grid gap-2">
               <p className="den-eyebrow">Billing status</p>
-              <h2 className="text-2xl font-semibold tracking-tight text-[var(--dls-text-primary)]">{subscriptionStatus}</h2>
+              <h2 className="text-2xl font-semibold tracking-normal text-[var(--dls-text-primary)]">{subscriptionStatus}</h2>
               <p className="den-copy text-sm">
-                {billingSummary.hasActivePlan ? "Your workspace plan is active." : "Purchase a plan to create your first workspace."}
+                {hasActivePlan ? "Your workspace plan is active." : "Purchase a plan to create your first workspace."}
               </p>
             </div>
 
-            <div className="den-frame-inset grid gap-3 rounded-[1.5rem] px-4 py-4">
+            <div className="den-frame-inset grid gap-3 rounded-xl px-4 py-4">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-medium text-[var(--dls-text-primary)]">Plan</span>
-                <span className={`den-status-pill ${billingSummary.hasActivePlan ? "is-positive" : "is-neutral"}`}>
+                <span className={`den-status-pill ${hasActivePlan ? "is-positive" : "is-neutral"}`}>
                   {subscriptionStatus}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 text-sm text-[var(--dls-text-secondary)]">
                 <span>Price</span>
-                <span className="font-medium text-[var(--dls-text-primary)]">{planAmountLabel}</span>
+                <span className="font-medium text-[var(--dls-text-primary)]">{planLabels.inline}</span>
               </div>
               <div className="flex items-center justify-between gap-3 text-sm text-[var(--dls-text-secondary)]">
                 <span>Invoices</span>
@@ -324,8 +395,9 @@ export function CheckoutScreen({ customerSessionToken }: { customerSessionToken:
             </div>
 
             <div className="grid gap-3">
-              {checkoutHref && !billingSummary.hasActivePlan ? (
+              {checkoutHref && !hasActivePlan ? (
                 <a href={checkoutHref} rel="noreferrer" className="den-button-primary w-full">
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
                   Purchase plan
                 </a>
               ) : null}
@@ -340,6 +412,7 @@ export function CheckoutScreen({ customerSessionToken }: { customerSessionToken:
                 onClick={() => void refreshBilling({ includeCheckout: true, quiet: false })}
                 disabled={billingBusy || billingCheckoutBusy}
               >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 Refresh billing
               </button>
             </div>

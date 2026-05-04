@@ -8,11 +8,11 @@ export type ButtonVariant = "primary" | "secondary" | "destructive";
 export type ButtonSize = "md" | "sm";
 
 const variantClasses: Record<ButtonVariant, string> = {
-    primary: "bg-[#0f172a] text-white hover:bg-[#111c33]",
+    primary: "bg-[#011627] text-white shadow-[0_14px_26px_-20px_rgba(1,22,39,0.5)] hover:bg-black",
     secondary:
-        "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-900",
+        "border border-gray-200 bg-white text-gray-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-gray-300 hover:bg-gray-50 hover:text-gray-950",
     destructive:
-        "border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300",
+        "border border-red-200 bg-white text-red-600 hover:border-red-300 hover:bg-red-50",
 };
 
 // md is sized to match the Shared Workspaces reference buttons (px-5 py-2.5 ≈ h-10)

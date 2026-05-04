@@ -249,7 +249,7 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
       </button>
 
       {switcherOpen ? (
-        <div className="absolute bottom-[calc(100%+0.5rem)] left-0 w-[240px] z-30 grid gap-1 rounded-2xl border border-gray-200 bg-white py-2 shadow-[0_12px_24px_-12px_rgba(0,0,0,0.15)]">
+        <div className="absolute bottom-[calc(100%+0.5rem)] left-0 z-30 grid w-[240px] gap-1 rounded-2xl border border-gray-200 bg-white py-2 shadow-[0_14px_28px_-18px_rgba(15,23,42,0.18)]">
           <div className="px-3 py-1.5">
             <p className="truncate text-[13px] font-medium text-gray-900">
               {user?.email ?? "OpenWork user"}
@@ -281,7 +281,7 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div className="min-w-0">
-                    <span className="block truncate text-[13px] font-medium tracking-[-0.1px]">{org.name}</span>
+                    <span className="block truncate text-[13px] font-medium tracking-normal">{org.name}</span>
                     <span className="block truncate text-[12px] text-gray-500">
                       {org.role === "owner" ? "Creator plan" : "Free plan"} • 1 member
                     </span>
@@ -324,8 +324,8 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#fafafa] md:flex-row">
-      <aside className="w-full shrink-0 border-b border-gray-100 bg-white md:flex md:min-h-screen md:w-[260px] md:flex-col md:border-b-0 md:border-r">
+    <div className="flex min-h-screen flex-col bg-[#f6f9fc] md:flex-row">
+      <aside className="w-full shrink-0 border-b border-gray-200 bg-white md:flex md:min-h-screen md:w-[260px] md:flex-col md:border-b-0 md:border-r">
         <div className="flex flex-1 flex-col">
           <div className="border-b border-gray-100 px-4 pb-4 pt-5">
             <div className="flex items-center justify-between gap-3">
@@ -352,10 +352,10 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.label}
                     href={item.href}
-                    className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-[13px] tracking-[-0.1px] transition-colors ${
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-[13px] tracking-normal transition-colors ${
                       selected
-                        ? "bg-gray-100 text-gray-900"
-                        : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+                        ? "border-gray-200 bg-white text-gray-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
+                        : "border-transparent text-gray-500 hover:border-gray-200 hover:bg-white hover:text-gray-700"
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -363,7 +363,7 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
                       {item.label}
                     </span>
                     {item.badge ? (
-                      <span className="rounded-full bg-white px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-gray-500">
+                      <span className="rounded-full border border-gray-200 bg-white px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-gray-500">
                         {item.badge}
                       </span>
                     ) : null}
@@ -389,7 +389,7 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-between border-b border-gray-100 bg-white px-5 md:px-6">
           <div className="flex items-center gap-2">
-            <span className="text-[14px] tracking-[-0.1px] text-gray-900">
+            <span className="text-[14px] tracking-normal text-gray-900">
               {pageTitle}
             </span>
           </div>
@@ -416,7 +416,7 @@ export function OrgDashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto bg-[#fafafa]">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-[#f6f9fc]">{children}</main>
       </div>
     </div>
   );
