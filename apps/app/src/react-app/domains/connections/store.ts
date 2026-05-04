@@ -19,7 +19,9 @@ import {
 import { toSessionTransportDirectory } from "../../../app/lib/session-scope";
 import {
   parseMcpServersFromContent,
+  parseEffectiveMcpServersFromContent,
   removeMcpFromConfig,
+  setMcpEnabledInConfig,
   usesChromeDevtoolsAutoConnect,
   validateMcpServerName,
 } from "../../../app/mcp";
@@ -72,6 +74,7 @@ export function createConnectionsStore(options: {
 
   let started = false;
   let disposed = false;
+  let activeMcpToggleKey = "";
   let lastWorkspaceContextKey = "";
   let lastProjectDir = "";
   let snapshot: ConnectionsStoreSnapshot;
@@ -135,6 +138,24 @@ export function createConnectionsStore(options: {
     return Object.fromEntries(
       Object.entries(status).filter(([name]) => configured.has(name)),
     ) as McpStatusMap;
+  };
+
+  const applyServerMcpItems = (
+    items: Array<{ name: string; config: Record<string, unknown>; source?: McpServerEntry["source"]; inherited?: boolean }>,
+  ) => {
+    const next = items.map((entry) => ({
+      name: entry.name,
+      config: entry.config as McpServerEntry["config"],
+      source: entry.source,
+      inherited: entry.inherited,
+    }));
+    mutateState((current) => ({
+      ...current,
+      mcpServers: next,
+      mcpLastUpdatedAt: Date.now(),
+      mcpStatuses: filterConfiguredStatuses(current.mcpStatuses, next),
+      mcpStatus: next.length ? current.mcpStatus : "No MCP servers configured yet.",
+    }));
   };
 
   const readMcpConfigFile = async (scope: "project" | "global"): Promise<OpencodeConfigFile | null> => {
@@ -351,7 +372,9 @@ export function createConnectionsStore(options: {
     try {
       setStateField("mcpStatus", null);
       const config = await readOpencodeConfig("project", projectDir);
-      if (!config.exists || !config.content) {
+      const globalConfig = await readOpencodeConfig("global", projectDir);
+      const next = parseEffectiveMcpServersFromContent(config.content ?? "", globalConfig.content ?? "");
+      if ((!config.exists || !config.content) && !next.length) {
         mutateState((current) => ({
           ...current,
           mcpServers: [],
@@ -361,7 +384,6 @@ export function createConnectionsStore(options: {
         return;
       }
 
-      const next = parseMcpServersFromContent(config.content);
       let nextStatuses = state.mcpStatuses;
       const activeClient = options.client();
       if (activeClient) {
@@ -770,34 +792,116 @@ export function createConnectionsStore(options: {
     }
   }
 
-  // Server-only path. Local fallback would rewrite opencode.jsonc whole and
-  // clobber inline comments — settings-route.tsx already gates the prop so
-  // this never gets called when the server is unavailable. Reload UX comes
-  // from the existing reload-required popup; no extra banner here.
   async function setMcpEnabled(name: string, enabled: boolean) {
-    try {
-      const openworkSnapshot = getOpenworkSnapshot();
-      const openworkClient = openworkSnapshot.openworkServerClient;
-      const openworkWorkspaceId = options.runtimeWorkspaceId();
-      const canUseOpenworkServer =
-        openworkSnapshot.openworkServerStatus === "connected" &&
-        openworkClient &&
-        openworkWorkspaceId &&
-        openworkSnapshot.openworkServerCapabilities?.mcp?.write;
+    const safeName = validateMcpServerName(name);
+    const operationWorkspaceContextKey = getWorkspaceContextKey();
+    const operationToggleKey = `${operationWorkspaceContextKey}:${safeName}`;
+    const openworkSnapshot = getOpenworkSnapshot();
+    const serverConnected = openworkSnapshot.openworkServerStatus === "connected";
+    const serverReadOnly =
+      serverConnected &&
+      openworkSnapshot.openworkServerCapabilities != null &&
+      !openworkSnapshot.openworkServerCapabilities.mcp?.write;
+    const isRemoteWorkspace =
+      options.workspaceType() === "remote" ||
+      (!isDesktopRuntime() && serverConnected);
 
-      if (!canUseOpenworkServer || !openworkClient || !openworkWorkspaceId) {
-        setStateField("mcpStatus", translate("mcp.toggle_requires_server"));
+    try {
+      setStateField("mcpStatus", null);
+      setStateField("mcpConnectingName", safeName);
+      activeMcpToggleKey = operationToggleKey;
+
+      const { openworkClient, openworkWorkspaceId, canUseOpenworkServer } =
+        await resolveWritableOpenworkTarget();
+
+      if (serverReadOnly) {
+        setStateField("mcpStatus", translate("mcp.read_only"));
         return;
       }
 
-      await openworkClient.setMcpEnabled(openworkWorkspaceId, name, enabled);
-      options.markReloadRequired?.("mcp", { type: "mcp", name, action: "updated" });
-      await refreshMcpServers();
+      if (isRemoteWorkspace && !canUseOpenworkServer) {
+        setStateField("mcpStatus", translate("mcp.server_unavailable_read_only"));
+        return;
+      }
+
+      let serverItems: Array<{
+        name: string;
+        config: Record<string, unknown>;
+        source?: McpServerEntry["source"];
+        inherited?: boolean;
+      }> | null = null;
+      let changed = true;
+
+      if (canUseOpenworkServer && openworkClient && openworkWorkspaceId) {
+        const response = await openworkClient.setMcpEnabled(openworkWorkspaceId, safeName, enabled);
+        if (operationWorkspaceContextKey !== getWorkspaceContextKey()) return;
+        serverItems = response.items;
+        changed = response.changed;
+      } else {
+        if (!isDesktopRuntime()) {
+          setStateField("mcpStatus", translate("mcp.desktop_required"));
+          return;
+        }
+        const projectDir = options.projectDir().trim();
+        if (!projectDir) {
+          setStateField("mcpStatus", translate("mcp.pick_workspace_first"));
+          return;
+        }
+        const response = await setMcpEnabledInConfig(projectDir, safeName, enabled);
+        if (operationWorkspaceContextKey !== getWorkspaceContextKey()) return;
+        changed = response.changed;
+      }
+
+      if (!changed) {
+        if (serverItems) {
+          applyServerMcpItems(serverItems);
+        }
+        setStateField(
+          "mcpStatus",
+          translate(enabled ? "mcp.resume_success" : "mcp.pause_success").replace("{server}", safeName),
+        );
+        return;
+      }
+
+      const activeClient = options.client();
+      const resolvedProjectDir = activeClient
+        ? await resolveProjectDir(activeClient, options.projectDir().trim())
+        : "";
+      if (activeClient && resolvedProjectDir) {
+        try {
+          if (enabled) {
+            await activeClient.mcp.connect({ directory: resolvedProjectDir, name: safeName });
+          } else {
+            await activeClient.mcp.disconnect({ directory: resolvedProjectDir, name: safeName });
+          }
+          const status = unwrap(await activeClient.mcp.status({ directory: resolvedProjectDir }));
+          if (operationWorkspaceContextKey !== getWorkspaceContextKey()) return;
+          setStateField("mcpStatuses", status as McpStatusMap);
+        } catch {
+          // Persisted config is the source of truth; runtime changes are best-effort.
+        }
+      }
+
+      options.markReloadRequired?.("mcp", { type: "mcp", name: safeName, action: "updated" });
+      if (serverItems) {
+        applyServerMcpItems(serverItems);
+      } else {
+        await refreshMcpServers();
+      }
+      setStateField(
+        "mcpStatus",
+        translate(enabled ? "mcp.resume_success" : "mcp.pause_success").replace("{server}", safeName),
+      );
     } catch (error) {
       setStateField(
         "mcpStatus",
         error instanceof Error ? error.message : translate("mcp.toggle_failed"),
       );
+    } finally {
+      if (activeMcpToggleKey === operationToggleKey) {
+        activeMcpToggleKey = "";
+        setStateField("mcpConnectingName", null);
+      }
     }
   }
 
@@ -828,6 +932,8 @@ export function createConnectionsStore(options: {
       return;
     }
 
+    activeMcpToggleKey = "";
+    setStateField("mcpConnectingName", null);
     void refreshMcpServers();
   };
 
