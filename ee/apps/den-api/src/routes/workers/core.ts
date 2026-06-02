@@ -5,10 +5,14 @@ import type { Hono } from "hono"
 import { describeRoute } from "hono-openapi"
 import { z } from "zod"
 import { db } from "../../db.js"
-import { jsonValidator, paramValidator, queryValidator, requireUserMiddleware, resolveUserOrganizationsMiddleware } from "../../middleware/index.js"
+import { env } from "../../env.js"
+import { jsonValidator, paramValidator, queryValidator, requireUserMiddleware, resolveOrganizationContextMiddleware, resolveUserOrganizationsMiddleware } from "../../middleware/index.js"
 import { denTypeIdSchema, emptyResponse, forbiddenSchema, invalidRequestSchema, jsonResponse, notFoundSchema, unauthorizedSchema } from "../../openapi.js"
 import { getOrganizationLimitStatus } from "../../organization-limits.js"
+import type { OrganizationContext } from "../../orgs.js"
 import { getRequiredUserEmail } from "../../user.js"
+import { buildDaytonaProviderSeedSummary, daytonaProviderSeedConfigPath, daytonaProviderSeedManifestPath } from "../../workers/daytona-provider-seed.js"
+import { loadMemberDaytonaProviderSeed } from "../../workers/daytona-provider-seed-loader.js"
 import type { WorkerRouteVariables } from "./shared.js"
 import {
   continueCloudProvisioning,
@@ -91,6 +95,14 @@ const workerTokensResponseSchema = z.object({
   }).nullable(),
 }).meta({ ref: "WorkerTokensResponse" })
 
+const workerProviderSeedPreviewResponseSchema = z.object({
+  providerCount: z.number().int(),
+  providerIds: z.array(z.string()),
+  envNames: z.array(z.string()),
+  configPath: z.string(),
+  manifestPath: z.string(),
+}).meta({ ref: "WorkerProviderSeedPreviewResponse" })
+
 const organizationUnavailableSchema = z.object({
   error: z.literal("organization_unavailable"),
 }).meta({ ref: "OrganizationUnavailableError" })
@@ -123,6 +135,26 @@ const workerRuntimeUnavailableSchema = z.object({
   error: z.literal("worker_runtime_unavailable"),
   message: z.string(),
 })).meta({ ref: "WorkerConnectionError" })
+
+function memberTeamIdsForContext(context: OrganizationContext) {
+  return context.teams
+    .filter((team) => team.memberIds.includes(context.currentMember.id))
+    .map((team) => team.id)
+}
+
+async function buildProviderSeedPreview(context: OrganizationContext) {
+  const seed = await loadMemberDaytonaProviderSeed({
+    organizationId: context.organization.id,
+    memberId: context.currentMember.id,
+    teamIds: memberTeamIdsForContext(context),
+  })
+
+  return buildDaytonaProviderSeedSummary({
+    configPath: daytonaProviderSeedConfigPath(env.daytona.runtimeWorkspacePath),
+    manifestPath: daytonaProviderSeedManifestPath(env.daytona.runtimeWorkspacePath),
+    seed,
+  })
+}
 
 export function registerWorkerCoreRoutes<T extends { Variables: WorkerRouteVariables }>(app: Hono<T>) {
   app.get(
@@ -186,11 +218,12 @@ export function registerWorkerCoreRoutes<T extends { Variables: WorkerRouteVaria
       },
     }),
     requireUserMiddleware,
-    resolveUserOrganizationsMiddleware,
+    resolveOrganizationContextMiddleware,
     jsonValidator(createWorkerSchema),
     async (c) => {
     const user = c.get("user")
     const orgId = c.get("activeOrganizationId")
+    const organizationContext: OrganizationContext = c.get("organizationContext")
     const input = c.req.valid("json")
 
     if (!orgId) {
@@ -279,6 +312,9 @@ export function registerWorkerCoreRoutes<T extends { Variables: WorkerRouteVaria
         hostToken,
         clientToken,
         activityToken,
+        organizationId: organizationContext.organization.id,
+        memberId: organizationContext.currentMember.id,
+        memberTeamIds: memberTeamIdsForContext(organizationContext),
       })
     }
 
@@ -310,6 +346,25 @@ export function registerWorkerCoreRoutes<T extends { Variables: WorkerRouteVaria
       instance: null,
       launch: input.destination === "cloud" ? { mode: "async", pollAfterMs: 5000 } : { mode: "instant", pollAfterMs: 0 },
     }, input.destination === "cloud" ? 202 : 201)
+    },
+  )
+
+  app.get(
+    "/v1/workers/provider-seed-preview",
+    describeRoute({
+      tags: ["Workers"],
+      summary: "Preview cloud worker provider seed",
+      description: "Returns the non-secret provider IDs and env var names that would be seeded into a newly provisioned Daytona cloud worker for the current organization member. Useful for Cloud UI, MCP, and end-to-end readiness checks.",
+      responses: {
+        200: jsonResponse("Provider seed preview returned successfully.", workerProviderSeedPreviewResponseSchema),
+        401: jsonResponse("The caller must be signed in to preview worker provider seeding.", unauthorizedSchema),
+      },
+    }),
+    requireUserMiddleware,
+    resolveOrganizationContextMiddleware,
+    async (c) => {
+    const organizationContext: OrganizationContext = c.get("organizationContext")
+    return c.json(await buildProviderSeedPreview(organizationContext))
     },
   )
 
