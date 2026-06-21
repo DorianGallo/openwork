@@ -5,6 +5,8 @@ import { useMemo, useRef, useState } from "react";
 
 import { LandingAppDemoPanel } from "./landing-app-demo-panel";
 import { LandingBackground } from "./landing-background";
+import { LandingCloudSection } from "./landing-cloud-section";
+import { LandingCoworkerSection } from "./landing-coworker-section";
 import { LandingCloudWorkersCard } from "./landing-cloud-workers-card";
 import {
   defaultLandingDemoFlowId,
@@ -30,6 +32,15 @@ const externalLinkProps = (href: string) =>
     : {};
 
 const CLOUD_SIGNUP_URL = "https://app.openworklabs.com?mode=sign-up";
+
+const proofLogos = [
+  { name: "Toyota", users: "4", src: "/proof-logos/toyota.svg", className: "h-6 w-16" },
+  { name: "Lenovo", users: "4", src: "/proof-logos/lenovo.svg", className: "h-6 w-20" },
+  { name: "IBM", users: "3", src: "/proof-logos/ibm.svg", className: "h-7 w-16" },
+  { name: "Tesla", users: "2", src: "/proof-logos/tesla.svg", className: "h-7 w-10" },
+  { name: "Stanford", users: "2", src: "/proof-logos/stanford.svg", className: "h-7 w-24" },
+  { name: "MIT", users: "1", src: "/proof-logos/mit.svg", className: "h-7 w-16" }
+];
 
 export function LandingHome(props: Props) {
   const [activeDemoId, setActiveDemoId] = useState(defaultLandingDemoFlowId);
@@ -100,20 +111,34 @@ export function LandingHome(props: Props) {
                 </a>
               </div>
 
-              <div className="flex items-center gap-2 opacity-80 sm:ml-4">
-                <span className="text-[13px] font-medium text-gray-500">
-                  Backed by
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <div className="flex h-[18px] w-[18px] items-center justify-center rounded-[4px] bg-[#ff6600] text-[11px] font-bold leading-none text-white">
-                    Y
-                  </div>
-                  <span className="text-[13px] font-semibold tracking-tight text-gray-600">
-                    Combinator
-                  </span>
-                </div>
-              </div>
+            </div>
 
+            <div className="mt-7 max-w-3xl overflow-hidden rounded-2xl border border-gray-100 bg-white/70 py-2.5 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.22)]">
+              <div className="mb-2 flex items-center gap-2 px-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-400">
+                <span>Used by people at</span>
+                <span className="h-px flex-1 bg-gray-100" />
+              </div>
+              <motion.div
+                aria-label="OpenWork users at Toyota, Lenovo, IBM, Tesla, Stanford, and MIT"
+                className="flex w-max gap-2 px-4"
+                animate={{ x: ["0%", "-50%"] }}
+                transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
+              >
+                {[...proofLogos, ...proofLogos].map((logo, index) => (
+                  <div
+                    key={`${logo.name}-${index}`}
+                    className="flex h-10 min-w-[104px] items-center justify-center rounded-full border border-gray-100 bg-white px-4 shadow-[0_8px_20px_-18px_rgba(15,23,42,0.25)]"
+                    title={`${logo.users} ${logo.users === "1" ? "user" : "users"} at ${logo.name}`}
+                  >
+                    <img
+                      src={logo.src}
+                      alt={logo.name}
+                      className={`${logo.className} object-contain opacity-70 grayscale transition hover:opacity-100 hover:grayscale-0`}
+                      loading="lazy"
+                    />
+                  </div>
+                ))}
+              </motion.div>
             </div>
           </section>
 
@@ -416,7 +441,37 @@ export function LandingHome(props: Props) {
             </div>
           </section>
 
+          <LandingCloudSection />
+
+          <LandingCoworkerSection />
+
           <LandingFaq />
+
+          <section className="landing-shell rounded-[2.5rem] p-8 text-center md:p-12">
+            <h2 className="mx-auto mb-4 max-w-2xl text-3xl font-medium leading-[1.15] tracking-tight md:text-4xl">
+              Start free. Upgrade when your team&apos;s ready.
+            </h2>
+            <p className="mx-auto mb-8 max-w-xl text-lg leading-relaxed text-gray-700">
+              Run OpenWork locally for free, or spin up a shared cloud workspace
+              in minutes. No credit card to start.
+            </p>
+            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <a
+                href={primaryCtaHref}
+                className="doc-button inline-flex items-center gap-2"
+                {...primaryCtaLinkProps}
+              >
+                {primaryCtaLabel} <ArrowRight size={18} />
+              </a>
+              <a
+                href={props.callHref}
+                className="secondary-button"
+                {...callLinkProps}
+              >
+                Contact sales
+              </a>
+            </div>
+          </section>
 
           <SiteFooter />
         </div>
