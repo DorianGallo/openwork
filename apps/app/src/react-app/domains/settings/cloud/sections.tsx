@@ -320,8 +320,8 @@ function CloudWorkerListItem({ openingWorkerId, worker, onOpenWorker }: CloudWor
         variant="outline"
         size="sm"
         onClick={() => void onOpenWorker(worker.workerId, worker.workerName)}
-        disabled={[openingWorkerId !== null, !status.canOpen].some(Boolean)}
-        title={!status.canOpen ? t("den.worker_not_ready_title") : undefined}
+        disabled={[openingWorkerId !== null, !status.canOpen, !worker.isMine].some(Boolean)}
+        title={!worker.isMine ? "Only the worker owner can open connection tokens." : !status.canOpen ? t("den.worker_not_ready_title") : undefined}
       >
         {openingWorkerId === worker.workerId ? t("den.opening") : t("den.open")}
       </Button>
@@ -332,13 +332,14 @@ function CloudWorkerListItem({ openingWorkerId, worker, onOpenWorker }: CloudWor
 interface CloudProviderListItemProps {
   actionId: string | null;
   actionKind: ResourceActionKind | null;
+  canManageProviders: boolean;
   row: CloudProviderRow;
   onImport: (cloudProviderId: string, providerName: string) => void | Promise<void>;
   onRemove?: (cloudProviderId: string, providerName: string) => void | Promise<void>;
   onSync: (cloudProviderId: string, providerName: string) => void | Promise<void>;
 }
 
-function CloudProviderListItem({ actionId, actionKind, row, onImport, onRemove, onSync }: CloudProviderListItemProps) {
+function CloudProviderListItem({ actionId, actionKind, canManageProviders, row, onImport, onRemove, onSync }: CloudProviderListItemProps) {
   const actionBusy = actionId === row.cloudProviderId;
   const actionLabel = !actionBusy
     ? null
@@ -391,7 +392,7 @@ function CloudProviderListItem({ actionId, actionKind, row, onImport, onRemove, 
             variant="outline"
             size="sm"
             onClick={() => void onSync(row.cloudProviderId, row.name)}
-            disabled={actionId !== null}
+            disabled={actionId !== null || !canManageProviders}
           >
             {actionBusy && actionKind === "sync" ? t("den.syncing") : t("den.sync")}
           </Button>
@@ -401,7 +402,7 @@ function CloudProviderListItem({ actionId, actionKind, row, onImport, onRemove, 
             variant="outline"
             size="sm"
             onClick={() => void onImport(row.cloudProviderId, row.name)}
-            disabled={actionId !== null}
+            disabled={actionId !== null || !canManageProviders}
           >
             {actionBusy ? actionLabel : t("den.import_provider")}
           </Button>
@@ -675,19 +676,23 @@ export function MarketplacePluginsSection({
 }
 
 export interface CloudWorkersSectionProps {
+  launchBusy: boolean;
   openingWorkerId: string | null;
   workers: CloudWorker[];
   workersBusy: boolean;
   workersError: string | null;
+  onLaunchWorker: () => void | Promise<void>;
   onOpenWorker: (workerId: string, workerName: string) => void | Promise<void>;
   onRefreshWorkers: () => void | Promise<void>;
 }
 
 export function CloudWorkersSection({
+  launchBusy,
   openingWorkerId,
   workers,
   workersBusy,
   workersError,
+  onLaunchWorker,
   onOpenWorker,
   onRefreshWorkers,
 }: CloudWorkersSectionProps) {
@@ -722,6 +727,13 @@ export function CloudWorkersSection({
           <SettingsSectionHeaderDescription>{t("den.cloud_workers_hint")}</SettingsSectionHeaderDescription>
         </SettingsSectionHeaderContent>
         <SettingsSectionHeaderActions>
+          <Button
+            size="sm"
+            disabled={launchBusy || workersBusy || !hasActiveOrg}
+            onClick={() => void onLaunchWorker()}
+          >
+            {launchBusy ? "Launching..." : "Launch cloud worker"}
+          </Button>
           <RefreshButton
             busy={workersBusy}
             disabled={[workersBusy, !hasActiveOrg].some(Boolean)}
@@ -735,7 +747,9 @@ export function CloudWorkersSection({
       {workersError ? <SettingsNotice tone="error">{workersError}</SettingsNotice> : null}
 
       {!workersBusy && workers.length === 0 ? (
-        <SettingsListEmptyState>{t("den.no_cloud_workers")}</SettingsListEmptyState>
+        <SettingsListEmptyState>
+          No cloud workers are visible for this org yet. Launch one here, then open it from this tab.
+        </SettingsListEmptyState>
       ) : null}
 
       {workers.length > 0 ? (
@@ -790,6 +804,7 @@ export interface CloudProvidersSectionProps {
   actionId: string | null;
   actionKind: ResourceActionKind | null;
   busy: boolean;
+  canManageProviders: boolean;
   rows: CloudProviderRow[];
   onImport: (cloudProviderId: string, providerName: string) => void | Promise<void>;
   onRefresh: () => void | Promise<void>;
@@ -802,6 +817,7 @@ export function CloudProvidersSection({
   actionId,
   actionKind,
   busy,
+  canManageProviders,
   rows,
   onImport,
   onRefresh,
@@ -875,6 +891,7 @@ export function CloudProvidersSection({
                           key={row.key}
                           actionId={actionId}
                           actionKind={actionKind}
+                          canManageProviders={canManageProviders}
                           row={row}
                           onImport={onImport}
                           onRemove={onRemove}
