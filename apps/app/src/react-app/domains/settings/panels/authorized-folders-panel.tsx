@@ -154,10 +154,11 @@ export function AuthorizedFoldersPanel(props: AuthorizedFoldersPanelProps) {
   const canPickAuthorizedFolder =
     isDesktopRuntime() && canWriteConfig && props.activeWorkspaceType === "local";
   const workspaceRootFolder = serverWorkspaceRoot || props.selectedWorkspaceRoot.trim();
-  const visibleAuthorizedFolders = useMemo(() => {
+  const externalAuthorizedFolders = useMemo(() => {
     const root = workspaceRootFolder;
-    return root ? [root, ...authorizedFolders.filter((folder) => folder !== root)] : authorizedFolders;
+    return root ? authorizedFolders.filter((folder) => folder !== root) : authorizedFolders;
   }, [authorizedFolders, workspaceRootFolder]);
+  const hasVisibleFolderRows = Boolean(workspaceRootFolder) || externalAuthorizedFolders.length > 0;
 
   useEffect(() => {
     const openworkClient = props.openworkServerClient;
@@ -292,10 +293,20 @@ export function AuthorizedFoldersPanel(props: AuthorizedFoldersPanelProps) {
         </SettingsNotice>
       ) : (
         <>
-          {/* Folder list */}
-          {visibleAuthorizedFolders.length > 0 ? (
+          {hasVisibleFolderRows ? (
             <ul className="flex flex-col gap-2">
-              {visibleAuthorizedFolders.map((folder) => (
+              {workspaceRootFolder ? (
+                <AuthorizedFolderItem
+                  key={workspaceRootFolder}
+                  folder={workspaceRootFolder}
+                  workspaceRootFolder={workspaceRootFolder}
+                  authorizedFoldersLoading={authorizedFoldersLoading}
+                  authorizedFoldersSaving={authorizedFoldersSaving}
+                  canWriteConfig={canWriteConfig}
+                  onRemove={removeAuthorizedFolder}
+                />
+              ) : null}
+              {externalAuthorizedFolders.map((folder) => (
                 <AuthorizedFolderItem
                   key={folder}
                   folder={folder}
@@ -307,30 +318,35 @@ export function AuthorizedFoldersPanel(props: AuthorizedFoldersPanelProps) {
                 />
               ))}
             </ul>
-          ) : (
-            <Empty>
+          ) : null}
+
+          {externalAuthorizedFolders.length === 0 ? (
+            <Empty
+              variant="ghost"
+              className="rounded-2xl border border-dashed border-dls-border bg-dls-surface px-5 py-8 text-dls-text"
+            >
               <EmptyHeader>
-                <EmptyMedia>
-                  <Folder className="text-muted-foreground" />
+                <EmptyMedia className="mb-1 flex size-10 rounded-xl border border-dls-border bg-dls-hover text-dls-secondary">
+                  <Folder className="size-5" />
                 </EmptyMedia>
-                <EmptyTitle>
+                <EmptyTitle className="text-sm text-dls-text">
                   {t("context_panel.no_external_folders")}
                 </EmptyTitle>
-                <EmptyDescription>
+                <EmptyDescription className="text-xs text-dls-secondary">
                   {t("context_panel.add_folder_hint")}
                 </EmptyDescription>
               </EmptyHeader>
-            <EmptyContent>
-              <Button
-                onClick={() => void pickAuthorizedFolder()}
-                disabled={authorizedFoldersLoading || authorizedFoldersSaving || !canPickAuthorizedFolder}
-              >
-                <Plus className="size-4" />
-                Add folder
-              </Button>
-            </EmptyContent>
+              <EmptyContent>
+                <Button
+                  onClick={() => void pickAuthorizedFolder()}
+                  disabled={authorizedFoldersLoading || authorizedFoldersSaving || !canPickAuthorizedFolder}
+                >
+                  <Plus className="size-4" />
+                  Add folder
+                </Button>
+              </EmptyContent>
             </Empty>
-          )}
+          ) : null}
 
           {/* Status / error */}
           {authorizedFoldersStatus ? (
