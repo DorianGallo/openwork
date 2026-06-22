@@ -262,7 +262,7 @@ export function ScimScreen() {
         description="Provision organization members from your identity provider with an org-scoped SCIM connector."
         colors={["#ECFEFF", "#155E75", "#06B6D4", "#A5F3FC"]}
       >
-        <div className="rounded-[28px] border border-gray-200 bg-white px-6 py-10 text-[15px] text-gray-500">
+        <div className="rounded-[28px] border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--dls-surface)] px-6 py-10 text-[15px] text-gray-500 dark:text-gray-500">
           Loading organization details...
         </div>
       </DashboardPageTemplate>
@@ -278,19 +278,19 @@ export function ScimScreen() {
       colors={["#ECFEFF", "#155E75", "#06B6D4", "#A5F3FC"]}
     >
       {!access.canManageScim ? (
-        <div className="rounded-[28px] border border-amber-200 bg-amber-50 px-6 py-5 text-[14px] text-amber-900">
+        <div className="rounded-[28px] border border-amber-200 bg-amber-50 px-6 py-5 text-[14px] text-amber-900 dark:border-amber-800/30 dark:bg-amber-950/50 dark:text-amber-200">
           Only organization owners and admins can manage SCIM.
         </div>
       ) : (
         <>
           {error ? (
-            <div className="mb-6 rounded-[28px] border border-red-200 bg-red-50 px-6 py-4 text-[14px] text-red-700">
+            <div className="mb-6 rounded-[28px] border border-red-200 bg-red-50 px-6 py-4 text-[14px] text-red-700 dark:border-red-800/60 dark:bg-red-900/30 dark:text-red-400">
               {error}
             </div>
           ) : null}
 
           {health.unresolvedFailureCount > 0 ? (
-            <div className="mb-6 rounded-[28px] border border-amber-200 bg-amber-50 px-6 py-5 text-[14px] text-amber-900">
+            <div className="mb-6 rounded-[28px] border border-amber-200 bg-amber-50 px-6 py-5 text-[14px] text-amber-900 dark:border-amber-800/30 dark:bg-amber-950/50 dark:text-amber-200">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="font-semibold">SCIM needs attention</p>
@@ -313,16 +313,16 @@ export function ScimScreen() {
             </div>
           ) : null}
 
-          <div className="mb-6 rounded-[30px] border border-gray-200 bg-white p-6 shadow-[0_18px_48px_-34px_rgba(15,23,42,0.22)]">
+          <div className="mb-6 rounded-[30px] border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--dls-surface)] p-6 shadow-[0_18px_48px_-34px_rgba(15,23,42,0.22)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-[16px] font-semibold tracking-[-0.03em] text-gray-900">
+                <p className="text-[16px] font-semibold tracking-[-0.03em] text-gray-900 dark:text-gray-100">
                   SCIM base URL
                 </p>
-                <p className="mt-1 text-[14px] leading-6 text-gray-500">
+                <p className="mt-1 text-[14px] leading-6 text-gray-500 dark:text-gray-500">
                   Use this URL when your identity provider asks for the SCIM endpoint.
                 </p>
-                <p className="mt-2 text-[13px] leading-6 text-gray-500">
+                <p className="mt-2 text-[13px] leading-6 text-gray-500 dark:text-gray-500">
                   SCIM currently supports User provisioning and deprovisioning. SCIM Groups are not enabled yet.
                 </p>
               </div>
@@ -336,20 +336,20 @@ export function ScimScreen() {
               </DenButton>
             </div>
 
-            <div className="mt-5 rounded-[20px] border border-gray-200 bg-gray-50 p-4">
-              <code className="block break-all text-[13px] leading-6 text-gray-700">
+            <div className="mt-5 rounded-[20px] border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+              <code className="block break-all text-[13px] leading-6 text-gray-700 dark:text-gray-300">
                 {baseUrl ?? (busy ? "Loading..." : "Not available")}
               </code>
             </div>
           </div>
 
-          <div className="mb-6 rounded-[30px] border border-gray-200 bg-white p-6 shadow-[0_18px_48px_-34px_rgba(15,23,42,0.22)]">
+          <div className="mb-6 rounded-[30px] border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--dls-surface)] p-6 shadow-[0_18px_48px_-34px_rgba(15,23,42,0.22)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-[16px] font-semibold tracking-[-0.03em] text-gray-900">
+                <p className="text-[16px] font-semibold tracking-[-0.03em] text-gray-900 dark:text-gray-100">
                   Connector token
                 </p>
-                <p className="mt-1 text-[14px] leading-6 text-gray-500">
+                <p className="mt-1 text-[14px] leading-6 text-gray-500 dark:text-gray-500">
                   {connection
                     ? "Rotate the bearer token whenever your identity provider needs a fresh secret."
                     : "Create the workspace SCIM connector and generate its first bearer token."}
@@ -374,24 +374,24 @@ export function ScimScreen() {
             </div>
 
             <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <div className="rounded-[20px] border border-gray-200 bg-gray-50 p-4">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-gray-500">
+              <div className="rounded-[20px] border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-gray-500">
                   Status
                 </p>
-                <p className="mt-2 text-[15px] font-medium text-gray-900">
+                <p className="mt-2 text-[15px] font-medium text-gray-900 dark:text-gray-100">
                   {busy ? "Loading..." : connection ? "Connected" : "Not configured"}
                 </p>
-                <p className="mt-2 text-[13px] leading-6 text-gray-500">
+                <p className="mt-2 text-[13px] leading-6 text-gray-500 dark:text-gray-500">
                   Last rotated {formatDateTime(connection?.updatedAt ?? null)}
                 </p>
                 {connection ? (
-                  <p className="mt-2 break-all text-[12px] text-gray-400">
+                  <p className="mt-2 break-all text-[12px] text-gray-400 dark:text-gray-500">
                     Internal provider id: {connection.providerId}
                   </p>
                 ) : null}
               </div>
 
-              <div className="rounded-[20px] border border-cyan-100 bg-cyan-50 p-4 text-[13px] leading-6 text-cyan-900">
+              <div className="rounded-[20px] border border-cyan-100 bg-cyan-50 p-4 text-[13px] leading-6 text-cyan-900 dark:border-cyan-800/30 dark:bg-cyan-950/50 dark:text-cyan-200">
                 SCIM deprovisioning removes workspace access and the SCIM provider account, but it does not blindly delete the global OpenWork user record.
                 <p className="mt-2">
                   Last successful SCIM sync: {formatDateTime(health.lastSuccessfulSyncAt)}.
@@ -399,7 +399,7 @@ export function ScimScreen() {
               </div>
             </div>
 
-            <div className="mt-5 rounded-[24px] border border-gray-200 bg-gray-50 p-4 text-[13px] leading-6 text-gray-600">
+            <div className="mt-5 rounded-[24px] border border-gray-200 bg-gray-50 p-4 text-[13px] leading-6 text-gray-600 dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-300">
               OpenWork records failed SCIM lifecycle work for retry, runs periodic reconciliation for local SCIM drift, and surfaces unresolved issues here so deprovisioning failures are not silent.
               <div className="mt-3">
                 <DenButton variant="secondary" icon={RefreshCw} onClick={() => void handleRunReconciliation()} loading={reconciling}>
@@ -409,7 +409,7 @@ export function ScimScreen() {
             </div>
 
             {visibleToken ? (
-              <div className="mt-5 rounded-[24px] bg-[#0f172a] p-6 text-white">
+              <div className="mt-5 rounded-[24px] bg-[#0f172a] p-6 text-white dark:border dark:border-gray-700 dark:bg-gray-900">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-[16px] font-semibold tracking-[-0.03em]">

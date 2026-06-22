@@ -261,30 +261,30 @@ export function BillingDashboardScreen() {
       colors={["#EFF6FF", "#1E3A5F", "#3B82F6", "#93C5FD"]}
     >
       {stripeError ? (
-        <div className="mb-6 rounded-[20px] border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
+        <div className="mb-6 rounded-[20px] border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700 dark:border-red-800/60 dark:bg-red-900/30 dark:text-red-400">
           {stripeError}
         </div>
       ) : null}
 
       {isOwner ? null : (
-        <div className="mb-6 rounded-[20px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800">
+        <div className="mb-6 rounded-[20px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800 dark:border-amber-800/30 dark:bg-amber-950/50 dark:text-amber-200">
           Only workspace owners can start checkout or open billing portals. Other members can view the current billing state.
         </div>
       )}
 
       {stripeReturnChecking ? (
-        <div className="mb-6 rounded-[20px] border border-blue-200 bg-blue-50 px-4 py-3 text-[13px] text-blue-800">
+        <div className="mb-6 rounded-[20px] border border-blue-200 dark:border-blue-800/30 bg-blue-50 dark:bg-blue-900/30 px-4 py-3 text-[13px] text-blue-800 dark:text-blue-200">
           We&apos;re checking your Stripe subscription. This page will refresh automatically.
         </div>
       ) : null}
 
       {showPolar ? (
-        <section className="mb-6 rounded-[20px] border border-gray-100 bg-white p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)]">
+        <section className="mb-6 rounded-[20px] border border-gray-100 dark:border-gray-700 bg-white dark:bg-[var(--dls-surface)] p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)]">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
-              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-gray-400">Polar</p>
-              <h2 className="text-[18px] font-medium text-gray-950">Cloud worker plan</h2>
-              <p className="mt-2 text-[14px] text-gray-500">
+              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-gray-400 dark:text-gray-500">Polar</p>
+              <h2 className="text-[18px] font-medium text-gray-950 dark:text-gray-100">Cloud worker plan</h2>
+              <p className="mt-2 text-[14px] text-gray-500 dark:text-gray-400">
                 Your existing Polar subscription is {formatSubscriptionStatus(polarBilling?.subscription?.status ?? "active").toLowerCase()}.
               </p>
             </div>
@@ -297,12 +297,12 @@ export function BillingDashboardScreen() {
         </section>
       ) : null}
 
-      <section className="mb-6 rounded-[20px] border border-gray-100 bg-white p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)]">
+      <section className="mb-6 rounded-[20px] border border-gray-100 dark:border-gray-700 bg-white dark:bg-[var(--dls-surface)] p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)]">
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
             <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-blue-500">Stripe</p>
-            <h2 className="text-[20px] font-medium text-gray-950">OpenWork Users</h2>
-            <p className="mt-2 max-w-[620px] text-[14px] leading-6 text-gray-500">
+            <h2 className="text-[20px] font-medium text-gray-950 dark:text-gray-100">OpenWork Users</h2>
+            <p className="mt-2 max-w-[620px] text-[14px] leading-6 text-gray-500 dark:text-gray-500">
               The first {seatBilling?.freeSeatCount ?? DEFAULT_FREE_SEAT_COUNT} users in your organization are free. Additional users are billed at {seatPrice}/user/month.
             </p>
           </div>
@@ -312,21 +312,21 @@ export function BillingDashboardScreen() {
         </div>
 
         <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-4">
-          <div className="rounded-[16px] border border-gray-100 bg-gray-50 p-4">
-            <p className="text-[12px] text-gray-500">Included users</p>
-            <p className="mt-1 text-[20px] font-semibold text-gray-950">{seatBilling?.freeSeatCount ?? DEFAULT_FREE_SEAT_COUNT}</p>
+          <div className="rounded-[16px] border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+            <p className="text-[12px] text-gray-500 dark:text-gray-500">Included users</p>
+            <p className="mt-1 text-[20px] font-semibold text-gray-950 dark:text-gray-100">{seatBilling?.freeSeatCount ?? DEFAULT_FREE_SEAT_COUNT}</p>
           </div>
-          <div className="rounded-[16px] border border-gray-100 bg-gray-50 p-4">
-            <p className="text-[12px] text-gray-500">Active users</p>
-            <p className="mt-1 text-[20px] font-semibold text-gray-950">{activeMemberCount}</p>
+          <div className="rounded-[16px] border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+            <p className="text-[12px] text-gray-500 dark:text-gray-500">Active users</p>
+            <p className="mt-1 text-[20px] font-semibold text-gray-950 dark:text-gray-100">{activeMemberCount}</p>
           </div>
-          <div className="rounded-[16px] border border-gray-100 bg-gray-50 p-4">
-            <p className="text-[12px] text-gray-500">Billable users</p>
-            <p className="mt-1 text-[20px] font-semibold text-gray-950">{seatBilling?.billableSeatCount ?? Math.max(0, activeMemberCount - DEFAULT_FREE_SEAT_COUNT)}</p>
+          <div className="rounded-[16px] border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+            <p className="text-[12px] text-gray-500 dark:text-gray-500">Billable users</p>
+            <p className="mt-1 text-[20px] font-semibold text-gray-950 dark:text-gray-100">{seatBilling?.billableSeatCount ?? Math.max(0, activeMemberCount - DEFAULT_FREE_SEAT_COUNT)}</p>
           </div>
-          <div className="rounded-[16px] border border-gray-100 bg-gray-50 p-4">
-            <p className="text-[12px] text-gray-500">Status</p>
-            <p className="mt-1 text-[20px] font-semibold text-gray-950">
+          <div className="rounded-[16px] border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+            <p className="text-[12px] text-gray-500 dark:text-gray-500">Status</p>
+            <p className="mt-1 text-[20px] font-semibold text-gray-950 dark:text-gray-100">
               {seatBilling?.hasActiveSubscription ? formatSubscriptionStatus(seatBilling.subscription?.status ?? "active") : "Not subscribed"}
             </p>
           </div>
@@ -344,10 +344,10 @@ export function BillingDashboardScreen() {
             </DenButton>
           </div>
         ) : (
-          <div className="flex flex-col gap-4 rounded-[16px] border border-blue-100 bg-blue-50 p-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-4 rounded-[16px] border border-blue-100 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 p-5 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="text-[15px] font-medium text-blue-950">Subscribe when your workspace grows beyond {seatBilling?.freeSeatCount ?? DEFAULT_FREE_SEAT_COUNT} users</p>
-              <p className="mt-1 text-[13px] leading-5 text-blue-900/70">You will only be charged for users above the free included seats.</p>
+              <p className="text-[15px] font-medium text-blue-950 dark:text-blue-100">Subscribe when your workspace grows beyond {seatBilling?.freeSeatCount ?? DEFAULT_FREE_SEAT_COUNT} users</p>
+              <p className="mt-1 text-[13px] leading-5 text-blue-900/70 dark:text-blue-200/80">You will only be charged for users above the free included seats.</p>
             </div>
             <DenButton disabled={!isOwner || seatBilling?.configured === false} loading={stripeActionBusy === "seat-checkout"} onClick={startSeatCheckout}>
               Subscribe with Stripe
@@ -356,12 +356,12 @@ export function BillingDashboardScreen() {
         )}
       </section>
 
-      <section className="rounded-[20px] border border-gray-100 bg-white p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)]">
+      <section className="rounded-[20px] border border-gray-100 dark:border-gray-700 bg-white dark:bg-[var(--dls-surface)] p-8 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)]">
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
             <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-blue-500">Stripe</p>
-            <h2 className="text-[20px] font-medium text-gray-950">OpenWork Models</h2>
-            <p className="mt-2 max-w-[620px] text-[14px] leading-6 text-gray-500">
+            <h2 className="text-[20px] font-medium text-gray-950 dark:text-gray-100">OpenWork Models</h2>
+            <p className="mt-2 max-w-[620px] text-[14px] leading-6 text-gray-500 dark:text-gray-500">
               Model access is billed at $10/user/month
             </p>
           </div>
@@ -371,17 +371,17 @@ export function BillingDashboardScreen() {
         </div>
 
         <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-[16px] border border-gray-100 bg-gray-50 p-4">
-            <p className="text-[12px] text-gray-500">Price</p>
-            <p className="mt-1 text-[20px] font-semibold text-gray-950">{stripePrice}<span className="text-[13px] font-medium text-gray-500">/user/month</span></p>
+          <div className="rounded-[16px] border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+            <p className="text-[12px] text-gray-500 dark:text-gray-500">Price</p>
+            <p className="mt-1 text-[20px] font-semibold text-gray-950 dark:text-gray-100">{stripePrice}<span className="text-[13px] font-medium text-gray-500 dark:text-gray-500">/user/month</span></p>
           </div>
-          <div className="rounded-[16px] border border-gray-100 bg-gray-50 p-4">
-            <p className="text-[12px] text-gray-500">Active members</p>
-            <p className="mt-1 text-[20px] font-semibold text-gray-950">{stripeBilling?.memberCount ?? orgContext?.members.length ?? 0}</p>
+          <div className="rounded-[16px] border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+            <p className="text-[12px] text-gray-500 dark:text-gray-500">Active members</p>
+            <p className="mt-1 text-[20px] font-semibold text-gray-950 dark:text-gray-100">{stripeBilling?.memberCount ?? orgContext?.members.length ?? 0}</p>
           </div>
-          <div className="rounded-[16px] border border-gray-100 bg-gray-50 p-4">
-            <p className="text-[12px] text-gray-500">Status</p>
-            <p className="mt-1 text-[20px] font-semibold text-gray-950">
+          <div className="rounded-[16px] border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-4">
+            <p className="text-[12px] text-gray-500 dark:text-gray-500">Status</p>
+            <p className="mt-1 text-[20px] font-semibold text-gray-950 dark:text-gray-100">
               {stripeBilling?.hasActiveSubscription ? formatSubscriptionStatus(stripeBilling.subscription?.status ?? "active") : "Not subscribed"}
             </p>
           </div>
@@ -394,10 +394,10 @@ export function BillingDashboardScreen() {
             </DenButton>
           </div>
         ) : (
-          <div className="flex flex-col gap-4 rounded-[16px] border border-blue-100 bg-blue-50 p-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-4 rounded-[16px] border border-blue-100 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/50 p-5 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="text-[15px] font-medium text-blue-950">Not subscribed yet</p>
-              <p className="mt-1 text-[13px] leading-5 text-blue-900/70">
+              <p className="text-[15px] font-medium text-blue-950 dark:text-blue-100">Not subscribed yet</p>
+              <p className="mt-1 text-[13px] leading-5 text-blue-900/70 dark:text-blue-200/70">
                 See the model lineup and subscribe from the OpenWork Models page.
               </p>
             </div>
