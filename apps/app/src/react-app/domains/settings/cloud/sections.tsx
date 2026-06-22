@@ -73,6 +73,7 @@ export type CloudWorker = {
   instanceUrl: string | null;
   provider: string | null;
   isMine: boolean;
+  isShared: boolean;
   createdAt: string | null;
 };
 
@@ -311,6 +312,7 @@ function CloudWorkerListItem({ openingWorkerId, worker, onOpenWorker }: CloudWor
         <SettingsListItemDescription>
           {[
             worker.isMine ? t("den.worker_mine_badge") : null,
+            !worker.isMine && worker.isShared ? t("den.worker_shared_badge") : null,
             worker.provider ? t("den.worker_provider_label", { provider: worker.provider }) : t("den.worker_secondary_cloud"),
             worker.instanceUrl,
           ].filter(Boolean).join(" · ")}
@@ -320,8 +322,8 @@ function CloudWorkerListItem({ openingWorkerId, worker, onOpenWorker }: CloudWor
         variant="outline"
         size="sm"
         onClick={() => void onOpenWorker(worker.workerId, worker.workerName)}
-        disabled={[openingWorkerId !== null, !status.canOpen].some(Boolean)}
-        title={!status.canOpen ? t("den.worker_not_ready_title") : undefined}
+        disabled={[openingWorkerId !== null, !status.canOpen, !worker.isMine && !worker.isShared].some(Boolean)}
+        title={!worker.isMine && !worker.isShared ? t("den.worker_owner_only_title") : !status.canOpen ? t("den.worker_not_ready_title") : undefined}
       >
         {openingWorkerId === worker.workerId ? t("den.opening") : t("den.open")}
       </Button>
@@ -675,19 +677,23 @@ export function MarketplacePluginsSection({
 }
 
 export interface CloudWorkersSectionProps {
+  launchBusy: boolean;
   openingWorkerId: string | null;
   workers: CloudWorker[];
   workersBusy: boolean;
   workersError: string | null;
+  onLaunchWorker: () => void | Promise<void>;
   onOpenWorker: (workerId: string, workerName: string) => void | Promise<void>;
   onRefreshWorkers: () => void | Promise<void>;
 }
 
 export function CloudWorkersSection({
+  launchBusy,
   openingWorkerId,
   workers,
   workersBusy,
   workersError,
+  onLaunchWorker,
   onOpenWorker,
   onRefreshWorkers,
 }: CloudWorkersSectionProps) {
@@ -722,6 +728,13 @@ export function CloudWorkersSection({
           <SettingsSectionHeaderDescription>{t("den.cloud_workers_hint")}</SettingsSectionHeaderDescription>
         </SettingsSectionHeaderContent>
         <SettingsSectionHeaderActions>
+          <Button
+            size="sm"
+            disabled={launchBusy || workersBusy || !hasActiveOrg}
+            onClick={() => void onLaunchWorker()}
+          >
+            {launchBusy ? "Launching..." : "Launch cloud worker"}
+          </Button>
           <RefreshButton
             busy={workersBusy}
             disabled={[workersBusy, !hasActiveOrg].some(Boolean)}
@@ -735,7 +748,9 @@ export function CloudWorkersSection({
       {workersError ? <SettingsNotice tone="error">{workersError}</SettingsNotice> : null}
 
       {!workersBusy && workers.length === 0 ? (
-        <SettingsListEmptyState>{t("den.no_cloud_workers")}</SettingsListEmptyState>
+        <SettingsListEmptyState>
+          No cloud workers are visible for this org yet. Launch one here, then open it from this tab.
+        </SettingsListEmptyState>
       ) : null}
 
       {workers.length > 0 ? (
