@@ -154,6 +154,7 @@ const corsOrigins = splitCsv(parsed.CORS_ORIGINS).map((origin) => normalizeOrigi
 const betterAuthTrustedOrigins = splitCsv(parsed.DEN_BETTER_AUTH_TRUSTED_ORIGINS)
   .map((origin) => normalizeOrigin(origin))
 
+
 const polarFeatureGateEnabled =
   (parsed.POLAR_FEATURE_GATE_ENABLED ?? "false").toLowerCase() === "true"
 
