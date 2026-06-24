@@ -20,6 +20,7 @@ import type {
 } from "../../../../app/types";
 import type { ShareWorkspaceModalProps } from "../../workspace/types";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogClose,
@@ -33,6 +34,8 @@ import { ConfirmModal } from "../../../design-system/modals/confirm-modal";
 import ProviderAuthModal, { type ProviderAuthModalProps } from "../../connections/provider-auth/provider-auth-modal";
 import { RenameSessionModal } from "../modals/rename-session-modal";
 import { AppSidebar } from "../sidebar/app-sidebar";
+import { useElectronUpdaterStore } from "../../settings/state/electron-updater-store";
+import { SafeHtmlRenderer } from "@/components/ui/safe-html-renderer";
 import { useSessionManagementStore } from "../sidebar/session-management-store";
 import { SessionSurface, type SessionSurfaceProps } from "../surface/session-surface";
 import {
@@ -280,7 +283,72 @@ function controlStringArg(args: unknown, key: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+type WhatsNewModalProps = {
+  open: boolean;
+  onClose: () => void;
+  version: string;
+  notes: string;
+};
+
+function WhatsNewModal({ open, onClose, version, notes }: WhatsNewModalProps) {
+  return (
+    <Dialog open={open} onOpenChange={(val) => { if (!val) onClose(); }}>
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col rounded-4xl gap-4">
+        <DialogHeader className="border-b pb-3 flex-shrink-0">
+          <DialogTitle className="text-xl font-bold flex items-center gap-2 text-foreground">
+            What's New in OpenWork <Badge variant="outline" className="font-mono">v{version}</Badge>
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex-1 overflow-y-auto pr-1 py-2">
+          <SafeHtmlRenderer
+            content={notes}
+            className="prose dark:prose-invert max-w-none text-foreground/80 text-sm leading-relaxed space-y-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:mt-4 [&_h3]:mb-2 [&_p]:my-2 break-words [word-break:break-word] whitespace-normal [&_a]:text-primary [&_a]:underline hover:[&_a]:text-primary/80"
+          />
+        </div>
+        <DialogFooter className="shrink-0">
+          <Button onClick={onClose} className="rounded-xl px-5">
+            Awesome!
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function SessionPage(props: SessionPageProps) {
+  const updateStatus = useElectronUpdaterStore(s => s.updateStatus);
+  const appVersion = useElectronUpdaterStore(s => s.appVersion);
+
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [whatsNewVersion, setWhatsNewVersion] = useState("");
+  const [whatsNewNotes, setWhatsNewNotes] = useState("");
+
+  useEffect(() => {
+    if (!appVersion) return;
+    const lastSeenVersion = localStorage.getItem("openwork.react.settings.last-seen-version")
+      ?? localStorage.getItem("openwork:last-seen-version");
+    
+    // If it's a first time startup, we just record the current version
+    if (!lastSeenVersion) {
+      localStorage.setItem("openwork.react.settings.last-seen-version", appVersion);
+      return;
+    }
+    
+    if (lastSeenVersion !== appVersion) {
+      const pendingVersion = localStorage.getItem("openwork.react.settings.pending-release-version");
+      const pendingNotes = localStorage.getItem("openwork.react.settings.pending-release-notes");
+      
+      // If we updated to the pending version, show the pending notes
+      if (pendingVersion === appVersion && pendingNotes) {
+        setWhatsNewVersion(appVersion);
+        setWhatsNewNotes(pendingNotes);
+        setWhatsNewOpen(true);
+      }
+      // Regardless, update last-seen-version so we don't prompt again
+      localStorage.setItem("openwork.react.settings.last-seen-version", appVersion);
+    }
+  }, [appVersion]);
+
   const { config: shellConfig } = useShellConfig();
   const sidebarOpen = useUiStateStore((state) => state.sidebarOpen);
   const setSidebarOpen = useUiStateStore((state) => state.setSidebarOpen);
@@ -1334,7 +1402,7 @@ export function SessionPage(props: SessionPageProps) {
               variant="ghost"
               size="icon-sm"
               className={cn(
-                "rounded-xl transition-colors hover:bg-muted hover:text-foreground",
+                "relative rounded-xl transition-colors hover:bg-muted hover:text-foreground",
                 extensionsRailActive && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
               )}
               onClick={props.settingsSlot ? openExtensionsRailPane : props.onOpenSettings}
@@ -1343,12 +1411,25 @@ export function SessionPage(props: SessionPageProps) {
               aria-pressed={extensionsRailActive}
             >
               <Settings2 size={17} />
+              {updateStatus && ["available", "ready"].includes(updateStatus.state) ? (
+                <span className={cn(
+                  "absolute right-1.5 top-1.5 flex h-2 w-2 rounded-full",
+                  updateStatus.state === "ready" ? "bg-green-9 animate-pulse" : "bg-sky-9"
+                )} />
+              ) : null}
             </Button>
           </aside>
           </div>
         </SidebarInset>
         {shellConfig.sidebar ? <SidebarTrigger className="hidden mac:absolute mac:left-[64px] top-[3px] z-50 mac:flex titlebar-no-drag" /> : null}
       </SidebarProvider>
+
+      <WhatsNewModal
+        open={whatsNewOpen}
+        version={whatsNewVersion}
+        notes={whatsNewNotes}
+        onClose={() => setWhatsNewOpen(false)}
+      />
 
       {props.providerAuthModal ? <ProviderAuthModal {...props.providerAuthModal} /> : null}
 

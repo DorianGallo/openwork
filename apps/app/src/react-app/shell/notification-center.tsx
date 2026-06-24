@@ -9,6 +9,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { useNavigate } from "react-router-dom";
+
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -18,7 +20,6 @@ import {
   type AppNotification,
   type NotificationSeverity,
 } from "@/react-app/kernel/notification-store";
-import { useNavigate } from "react-router-dom";
 import { requestOpenModelPicker } from "./new-providers-listener";
 import { useControlAction, type OpenworkControlAction } from "./control/control-provider";
 import { openNotificationCenterEvent, requestOpenMarketplacePlugin } from "./notifications";
@@ -58,12 +59,12 @@ function formatTimeAgo(timestamp: number): string {
  */
 export function NotificationBell() {
   const { config } = useShellConfig();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const notifications = useNotificationStore((state) => state.notifications);
   const markAllRead = useNotificationStore((state) => state.markAllRead);
   const clearAll = useNotificationStore((state) => state.clearAll);
   const reloadCoordinator = useReloadCoordinator();
-  const navigate = useNavigate();
 
   const notificationsListAction = useMemo<OpenworkControlAction>(() => ({
     id: "notifications.list",
@@ -113,6 +114,8 @@ export function NotificationBell() {
         requestOpenModelPicker(action.providerIds);
       } else if (action.type === "reload-engine") {
         void reloadCoordinator.reloadWorkspaceEngine();
+      } else if (action.type === "navigate") {
+        navigate(action.path);
       } else if (action.type === "open-extensions-marketplace") {
         if (action.pluginName) {
           requestOpenMarketplacePlugin(action.pluginName);

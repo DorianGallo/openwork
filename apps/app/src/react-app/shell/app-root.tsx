@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
 import { captureAnalyticsEvent, initAnalytics } from "../../app/lib/analytics";
@@ -23,6 +23,11 @@ import { useDesktopFontZoomBehavior } from "./font-zoom";
 import { LoadingOverlay } from "./loading-overlay";
 import { DevProfiler, DevProfilerOverlay } from "./dev-profiler";
 import { ReactRenderWatchdogOverlay } from "./react-render-watchdog-overlay";
+import { useLocal } from "../kernel/local-provider";
+import { useDesktopConfig } from "../domains/cloud/desktop-config-provider";
+import { useElectronUpdaterStore } from "../domains/settings/state/electron-updater-store";
+import { notifyAlert } from "./notifications";
+import { t } from "@/i18n";
 import { AppMenuProvider } from "./app-menu";
 import {
   OpenworkControlProvider,
@@ -137,6 +142,113 @@ function DenSigninGate({ children }: DenSigninGateProps) {
   return <>{children}</>;
 }
 
+const SETTINGS_UPDATE_AUTO_CHECK_KEY = "openwork.react.settings.update-auto-check";
+const SETTINGS_UPDATE_AUTO_DOWNLOAD_KEY = "openwork.react.settings.update-auto-download";
+
+function readStoredBoolean(key: string, fallback: boolean): boolean {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === "true" || raw === "1") return true;
+    if (raw === "false" || raw === "0") return false;
+  } catch {}
+  return fallback;
+}
+
+function BackgroundUpdater() {
+  const local = useLocal();
+  const desktopConfig = useDesktopConfig();
+  const navigate = useNavigate();
+  const checkForUpdates = useElectronUpdaterStore((state) => state.checkForUpdates);
+  const updateStatus = useElectronUpdaterStore((state) => state.updateStatus);
+  const releaseChannel = local.prefs.releaseChannel ?? "stable";
+
+  const checkOptionsRef = useRef({
+    releaseChannel,
+    desktopConfig: desktopConfig.config,
+    local,
+  });
+
+  useEffect(() => {
+    checkOptionsRef.current = {
+      releaseChannel,
+      desktopConfig: desktopConfig.config,
+      local,
+    };
+  });
+
+  const [settingsVersion, setSettingsVersion] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleSettingsChange = () => {
+      setSettingsVersion((prev) => prev + 1);
+    };
+    window.addEventListener("openwork:update-settings-changed", handleSettingsChange);
+    return () => {
+      window.removeEventListener("openwork:update-settings-changed", handleSettingsChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    const autoCheck = readStoredBoolean(SETTINGS_UPDATE_AUTO_CHECK_KEY, true);
+    if (!autoCheck) return;
+
+    const check = () => {
+      const { releaseChannel: channel, desktopConfig: config, local: loc } = checkOptionsRef.current;
+      const autoDownload = readStoredBoolean(SETTINGS_UPDATE_AUTO_DOWNLOAD_KEY, false);
+      void checkForUpdates({
+        releaseChannel: channel,
+        desktopConfig: config,
+        updateAutoDownload: autoDownload,
+        onReleaseChannelChange: (next) => {
+          loc.setPrefs((previous) => ({ ...previous, releaseChannel: next }));
+        },
+      });
+    };
+
+    // Run first check on startup after 5 seconds to let application fully initialize
+    const delayId = setTimeout(check, 5000);
+
+    // Re-check periodically every 4 hours
+    const intervalId = setInterval(check, 4 * 60 * 60 * 1000);
+
+    return () => {
+      clearTimeout(delayId);
+      clearInterval(intervalId);
+    };
+  }, [checkForUpdates, settingsVersion]);
+
+  // Listen for updateState changes to show the notification alert
+  const lastStateRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!updateStatus) return;
+    if (updateStatus.state === "available" && lastStateRef.current !== "available") {
+      notifyAlert(
+        {
+          kind: "update",
+          severity: "info",
+          title: t("notifications.updater_available_title", undefined, { version: updateStatus.version ?? "" }),
+          body: t("notifications.updater_available_body"),
+          dedupeKey: "updater-available",
+          action: { type: "navigate", path: "/settings/updates" },
+          actionLabel: t("notifications.updater_view_button"),
+        },
+        {
+          onClick: () => navigate("/settings/updates"),
+          toastAction: {
+            label: t("notifications.updater_view_button") || "View",
+            onClick: () => navigate("/settings/updates"),
+          },
+        }
+      );
+    }
+    lastStateRef.current = updateStatus.state;
+  }, [updateStatus, navigate]);
+
+  return null;
+}
+
 /**
  * Control actions for cloud auth. Placed inside OpenworkControlProvider so
  * the actions are available on every route (including /welcome and /signin).
@@ -197,6 +309,7 @@ function DenAuthControlActions() {
   return null;
 }
 
+
 let appOpenedCaptured = false;
 
 export function AppRoot() {
@@ -212,6 +325,7 @@ export function AppRoot() {
 
   return (
     <>
+      <BackgroundUpdater />
       <DevProfiler id="AppRoot">
         <ShellConfigProvider>
         <AppMenuProvider>
