@@ -11,13 +11,21 @@ import { addMcp, listMcp, removeMcp, setMcpEnabled } from "./mcp.js";
 import { deleteSkill, listSkills, upsertSkill } from "./skills.js";
 import { installHubSkill, listHubSkills } from "./skill-hub.js";
 import { deleteCommand, listCommands, repairCommands, upsertCommand } from "./commands.js";
+import { deleteRoutine, listRoutines, upsertRoutine } from "./routines.js";
+import { sanitizeRoutineName } from "./validators.js";
+import { CronScheduler } from "./scheduler.js";
 import { ApiError, formatError } from "./errors.js";
 import { readJsoncFile, updateJsoncTopLevel, writeJsoncFile } from "./jsonc.js";
 import { recordAudit, readAuditEntries, readLastAudit } from "./audit.js";
 import { ReloadEventStore } from "./events.js";
 import { computeReloadFingerprint } from "./reload-fingerprint.js";
 import { startReloadWatchers } from "./reload-watcher.js";
-import { opencodeConfigPath, openworkConfigPath, projectCommandsDir, projectSkillsDir } from "./workspace-files.js";
+import { opencodeConfigPath,  openworkConfigPath,
+  projectCommandsDir,
+  projectPluginsDir,
+  projectSkillsDir,
+  projectRoutinesDir,
+} from "./workspace-files.js";
 import { ensureDir, exists, hashToken, shortId } from "./utils.js";
 import { ensureWorkspaceFiles, readRawOpencodeConfig } from "./workspace-init.js";
 import { sanitizeCommandName, validateMcpName } from "./validators.js";
@@ -670,6 +678,9 @@ export async function startServer(config: ServerConfig): Promise<ServeResult> {
     watcherHandle = startReloadWatchers({ config, reloadEvents, logger });
   };
   const routes = createRoutes(config, approvals, tokens, env, restartReloadWatchers);
+  
+  const scheduler = new CronScheduler(config, (workspace) => createWorkspaceOpencodeClient(config, workspace));
+  scheduler.start();
 
   const serverOptions: {
     hostname: string;
@@ -854,7 +865,7 @@ type OpencodeClientResult<T, E> =
   | { data: T | undefined; error: undefined; response: Response }
   | { data: undefined; error: E; response: Response };
 
-function createWorkspaceOpencodeClient(config: ServerConfig, workspace: WorkspaceInfo) {
+export function createWorkspaceOpencodeClient(config: ServerConfig, workspace: WorkspaceInfo) {
   const connection = resolveWorkspaceOpencodeConnection(config, workspace);
   const directory = resolveOpencodeDirectory(workspace);
   const directoryFetch = directory ? createOpencodeDirectoryFetch(directory) : undefined;
@@ -2365,6 +2376,79 @@ function createRoutes(
     return jsonResponse({ items });
   });
 
+  addRoute(routes, "GET", "/workspace/:id/routines", "client", async (ctx) => {
+    const scope = ctx.url.searchParams.get("scope") === "global" ? "global" : "workspace";
+    if (scope === "global") {
+      await requireHost(ctx.request, config, tokens);
+    }
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const items = await listRoutines(workspace.path, scope);
+    return jsonResponse({ items });
+  });
+
+  addRoute(routes, "POST", "/workspace/:id/routines", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+    const name = String(body.name ?? "");
+    const sanitizedName = sanitizeRoutineName(name);
+    const schedule = String(body.schedule ?? "");
+    const command = String(body.command ?? "");
+    await requireApproval(ctx, {
+      workspaceId: workspace.id,
+      action: "routines.upsert",
+      summary: `Upsert routine ${name}`,
+      paths: [join(workspace.path, ".opencode", "routines", `${sanitizedName}.md`)],
+    });
+    const path = await upsertRoutine(workspace.path, {
+      name,
+      description: body.description ? String(body.description) : undefined,
+      schedule,
+      command,
+      enabled: typeof body.enabled === "boolean" ? body.enabled : true,
+    });
+    await recordAudit(workspace.path, {
+      id: shortId(),
+      workspaceId: workspace.id,
+      actor: ctx.actor ?? { type: "remote" },
+      action: "routines.upsert",
+      target: path,
+      summary: `Upserted routine ${name}`,
+      timestamp: Date.now(),
+    });
+
+    const items = await listRoutines(workspace.path, "workspace");
+    return jsonResponse({ items });
+  });
+
+  addRoute(routes, "DELETE", "/workspace/:id/routines/:name", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const name = String(ctx.params.name ?? "").trim();
+    const sanitizedName = sanitizeRoutineName(name);
+    await requireApproval(ctx, {
+      workspaceId: workspace.id,
+      action: "routines.delete",
+      summary: `Delete routine ${name}`,
+      paths: [join(workspace.path, ".opencode", "routines", `${sanitizedName}.md`)],
+    });
+    await deleteRoutine(workspace.path, name);
+    await recordAudit(workspace.path, {
+      id: shortId(),
+      workspaceId: workspace.id,
+      actor: ctx.actor ?? { type: "remote" },
+      action: "routines.delete",
+      target: name,
+      summary: `Deleted routine ${name}`,
+      timestamp: Date.now(),
+    });
+
+    const items = await listRoutines(workspace.path, "workspace");
+    return jsonResponse({ items });
+  });
+
   addRoute(routes, "DELETE", "/workspace/:id/commands/:name", "client", async (ctx) => {
     ensureWritable(config);
     requireClientScope(ctx, "collaborator");
@@ -2988,6 +3072,7 @@ async function exportWorkspace(
   const openwork = sanitizeOpenworkTemplateConfig(await readOpenworkConfigForWorkspace(config, workspace));
   const skills = await listSkills(workspace.path, false);
   const commands = await listCommands(workspace.path, "workspace");
+  const routines = await listRoutines(workspace.path, "workspace");
   let files = await listPortableFiles(workspace.path);
   const warnings = collectWorkspaceExportWarnings({ opencode: rawOpencode, files });
   if (warnings.length && sensitiveMode === "auto") {
@@ -3017,6 +3102,13 @@ async function exportWorkspace(
       template: command.template,
     })),
   );
+  const routineContents = routines.map((routine) => ({
+    name: routine.name,
+    description: routine.description,
+    schedule: routine.schedule,
+    enabled: routine.enabled,
+    command: routine.command,
+  }));
 
   return {
     workspaceId: workspace.id,
@@ -3025,6 +3117,7 @@ async function exportWorkspace(
     openwork,
     skills: skillContents,
     commands: commandContents,
+    routines: routineContents,
     ...(files.length ? { files } : {}),
   };
 }
@@ -3110,6 +3203,21 @@ async function importWorkspace(config: ServerConfig, workspace: WorkspaceInfo, p
     if (input.modes.commands === "replace") {
       for (const change of preview.changes) {
         if (change.kind === "command" && change.action === "delete") {
+          await rm(change.absolutePath, { force: true });
+        }
+      }
+    }
+  }
+
+  if (input.sections.routines) {
+    for (const routine of input.routines) {
+      const path = workspaceImportRelativePath(workspace, join(projectRoutinesDir(workspace.path), `${routine.name}.md`));
+      if (!changedPath("routine", path)) continue;
+      await upsertRoutine(workspace.path, routine);
+    }
+    if (input.modes.routines === "replace") {
+      for (const change of preview.changes) {
+        if (change.kind === "routine" && change.action === "delete") {
           await rm(change.absolutePath, { force: true });
         }
       }
